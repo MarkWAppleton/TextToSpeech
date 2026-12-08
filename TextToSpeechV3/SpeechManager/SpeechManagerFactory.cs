@@ -1,4 +1,4 @@
-﻿using TextToSpeech.Model;
+using TextToSpeech.Model;
 
 namespace TextToSpeech.SpeechManager
 {
@@ -8,12 +8,10 @@ namespace TextToSpeech.SpeechManager
 		{
 			switch (speechEngine)
 			{
-				case EnumSpeechEngine.Legacy:
-					return new SAPI();
 				case EnumSpeechEngine.Windows10:
 					return new WindowsMediaSpeechSynthesis();
 				default:
-					return null;
+					return new SAPI();
 			}
 		}
 		public static ISpeechManager CreateSpeechManager(SpeechSettings settings)
@@ -28,7 +26,8 @@ namespace TextToSpeech.SpeechManager
 					sm = new WindowsMediaSpeechSynthesis();
 					break;
 				default:
-					return null;
+					sm = new SAPI();
+					break;
 			}
 			sm.SetAllSettings(settings);
 			return sm;

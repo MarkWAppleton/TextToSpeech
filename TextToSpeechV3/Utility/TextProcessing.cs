@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Windows.Media.Ocr;
 
@@ -12,8 +11,14 @@ namespace TextToSpeech.Utility
 	{
 		public static string ProcessTextForSpeech(string text)
 		{
-			string unescapedText = Regex.Unescape(text);
-			return unescapedText.Replace("\n", " ");
+			if (string.IsNullOrEmpty(text))
+			{
+				return string.Empty;
+			}
+			return text
+				.Replace("\r\n", " ")
+				.Replace("\r", " ")
+				.Replace("\n", " ");
 		}
 	}
 }

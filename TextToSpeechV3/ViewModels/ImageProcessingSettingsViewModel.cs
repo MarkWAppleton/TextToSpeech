@@ -98,35 +98,66 @@ namespace TextToSpeech.ViewModels
 		#region PUBLIC METHODS
 		public void TakeScreenshotButtonCommandMethod(string _)
 		{
-			ImageBitmap = _snippingScreenshot.TakeSnippingScreenshot();
-			ImageBitmapList.Clear();
-			ImageBitmapList.Add(ImageBitmap);
+			try
+			{
+				ImageBitmap = _snippingScreenshot.TakeSnippingScreenshot();
+				if (ImageBitmap == null)
+				{
+					return;
+				}
+				ImageBitmapList.Clear();
+				ImageBitmapList.Add(ImageBitmap);
+			}
+			catch (Exception)
+			{
+			}
 		}
 
 		public void RunPipelineButtonCommandMethod(string _)
 		{
-			Bitmap processedImage = _imageBitmap;
-			ImageBitmapList.Clear();
-			ImageBitmapList.Add(_imageBitmap);
-			_imageProcessingPipeline.ForEach(step =>
+			try
 			{
-				var test = step.ImageProcessingConfig as ThresholdingImageProcessingConfig;
-				processedImage = step.ImageProcessingService.ProcessImage(processedImage, step.ImageProcessingConfig);
-				ImageBitmapList.Add(processedImage);
-			});
+				if (_imageBitmap == null)
+				{
+					return;
+				}
+				Bitmap processedImage = _imageBitmap;
+				ImageBitmapList.Clear();
+				ImageBitmapList.Add(_imageBitmap);
+				_imageProcessingPipeline.ForEach(step =>
+				{
+					var test = step.ImageProcessingConfig as ThresholdingImageProcessingConfig;
+					processedImage = step.ImageProcessingService.ProcessImage(processedImage, step.ImageProcessingConfig);
+					ImageBitmapList.Add(processedImage);
+				});
+			}
+			catch (Exception)
+			{
+			}
 		}
 
 		public void ReadScreenshotCommandMethod(string _)
 		{
-			if(_speechManager.IsSpeaking)
+			try
 			{
-				_speechManager.StopSpeaking();
-				return;
+				if (_speechManager.IsSpeaking)
+				{
+					_speechManager.StopSpeaking();
+					return;
+				}
+				Bitmap bitmap = ImageBitmapList.LastOrDefault();
+				if (bitmap == null)
+				{
+					return;
+				}
+				//TODO finish alling all config controls
+				//TODO save pipeline
+				string imageText = _ocrEngine.RunOcr(bitmap);
+				_speechManager.SpeakText(imageText);
 			}
-			//TODO finish alling all config controls
-			//TODO save pipeline
-			string imageText = _ocrEngine.RunOcr(ImageBitmapList.Last());
-			_speechManager.SpeakText(imageText);
+			catch (Exception)
+			{
+			}
 		}
 
 		public void AddStageToImageProcessingPipelineMethod(EnumImageProcessingStages newStage)

@@ -94,9 +94,8 @@ namespace TextToSpeech.ViewModels
 				string text = _copyTextFromScreenService.GetTextFromScreen();
 				_speechManager.SpeakText(TextProcessing.ProcessTextForSpeech(text));
 			}
-			catch (Exception ex)
+			catch (Exception)
 			{
-				//_mainWindow.ShowError(ex.Message);
 			}
 		}
 		
@@ -133,43 +132,63 @@ namespace TextToSpeech.ViewModels
 
 				string orcResult = _ocrEngine.RunOcr(processed2);
 				_speechManager.SpeakText(TextProcessing.ProcessTextForSpeech(orcResult));
-			} 
-			catch(Exception ex)
+			}
+			catch (Exception)
 			{
-				//_mainWindow.ShowError(ex.Message);
 			}
 		}
 
 		public void SetScreenshotLocationHotkeyMethod(object sender, EventArgs e)
 		{
-			_setScreenshotLocation.SetScreenshotLocation();
+			try
+			{
+				_setScreenshotLocation.SetScreenshotLocation();
+			}
+			catch (Exception)
+			{
+			}
 		}
 
 		public void ReadScreenshotHotkeyMethod(object sender, EventArgs e)
 		{
-			string screenshotLocationJson = Properties.Settings.Default.ScreenshotSettings;
-			if(JsonUtility.TryDeserialize(screenshotLocationJson, out ObjectPositionAndSize screenshotLocation))
+			try
 			{
-				Bitmap image = _createBitmapService.CreateBitmap(screenshotLocation.ToRectangle());
-				string orcResult = _ocrEngine.RunOcr(image);
-				_speechManager.SpeakText(TextProcessing.ProcessTextForSpeech(orcResult));
+				string screenshotLocationJson = Properties.Settings.Default.ScreenshotSettings;
+				if (JsonUtility.TryDeserialize(screenshotLocationJson, out ObjectPositionAndSize screenshotLocation)
+					&& screenshotLocation != null
+					&& screenshotLocation.Width > 0
+					&& screenshotLocation.Height > 0)
+				{
+					Bitmap image = _createBitmapService.CreateBitmap(screenshotLocation.ToRectangle());
+					string orcResult = _ocrEngine.RunOcr(image);
+					_speechManager.SpeakText(TextProcessing.ProcessTextForSpeech(orcResult));
+				}
+			}
+			catch (Exception)
+			{
 			}
 		}
 
 		public void SettingsButtonCommandMethod(object _)
 		{
-			SettingsView settingsView = new SettingsView(Settings);
-			settingsView.ShowDialog();
-			if(settingsView.SpeechSettings == null)
+			try
 			{
-				return;
-			}
-			Settings = settingsView.SpeechSettings;
+				SettingsView settingsView = new SettingsView(Settings);
+				settingsView.ShowDialog();
+				if (settingsView.SpeechSettings == null)
+				{
+					return;
+				}
+				Settings = settingsView.SpeechSettings;
 
-			UnregisterHotkeys();
-			_speechManager.SetAllSettings(Settings);
-			RegisterAllHotkeys();
-			OnPropertyChanged(nameof(Settings));
+				UnregisterHotkeys();
+				_speechManager.SetAllSettings(Settings);
+				RegisterAllHotkeys();
+				OnPropertyChanged(nameof(Settings));
+			}
+			catch (Exception)
+			{
+			}
 		}
 
 		public void ImageProcessingSettingsButtonCommandMethod(object _)
@@ -221,31 +240,26 @@ namespace TextToSpeech.ViewModels
 			Hotkey hotkey = Settings.Hotkeys[feature];
 			IHotKeyRegister hotkeyRegister = new HotKeyRegister(_mainWindow, hotkey);
 			hotkeyRegister.HotkeyTriggered += eventHandler;
-			_activeHotkeys.Add(feature, hotkeyRegister);
+			_activeHotkeys[feature] = hotkeyRegister;
 		}
 
 		private void UnregisterHotkeys()
 		{
-			IHotKeyRegister speakHotkey = _activeHotkeys[EnumFeature.Speak];
-			speakHotkey.UnregisterHotkey();
-			speakHotkey.HotkeyTriggered -= SpeakHotKeyMethod;
-			_activeHotkeys.Remove(EnumFeature.Speak);
+			UnregisterHotkey(EnumFeature.Speak, SpeakHotKeyMethod);
+			UnregisterHotkey(EnumFeature.InstantScreenshot, InstantScreenshotHotkeyMethod);
+			UnregisterHotkey(EnumFeature.SetScreenshotLocation, SetScreenshotLocationHotkeyMethod);
+			UnregisterHotkey(EnumFeature.SpeakScreenshot, ReadScreenshotHotkeyMethod);
+		}
 
-			IHotKeyRegister instanceScreenshotHotkey = _activeHotkeys[EnumFeature.InstantScreenshot];
-			instanceScreenshotHotkey.UnregisterHotkey();
-			instanceScreenshotHotkey.HotkeyTriggered -= InstantScreenshotHotkeyMethod;
-			_activeHotkeys.Remove(EnumFeature.InstantScreenshot);
-
-			IHotKeyRegister SetScreenshotLocationHotkey = _activeHotkeys[EnumFeature.SetScreenshotLocation];
-			SetScreenshotLocationHotkey.UnregisterHotkey();
-			SetScreenshotLocationHotkey.HotkeyTriggered -= SetScreenshotLocationHotkeyMethod;
-			_activeHotkeys.Remove(EnumFeature.SetScreenshotLocation);
-
-			IHotKeyRegister speakScreenshotHotkey = _activeHotkeys[EnumFeature.SpeakScreenshot];
-			speakScreenshotHotkey.UnregisterHotkey();
-			speakScreenshotHotkey.HotkeyTriggered -= ReadScreenshotHotkeyMethod;
-			_activeHotkeys.Remove(EnumFeature.SpeakScreenshot);
-
+		private void UnregisterHotkey(EnumFeature feature, EventHandler eventHandler)
+		{
+			if (!_activeHotkeys.TryGetValue(feature, out IHotKeyRegister hotkeyRegister))
+			{
+				return;
+			}
+			hotkeyRegister.UnregisterHotkey();
+			hotkeyRegister.HotkeyTriggered -= eventHandler;
+			_activeHotkeys.Remove(feature);
 		}
 
 		#endregion

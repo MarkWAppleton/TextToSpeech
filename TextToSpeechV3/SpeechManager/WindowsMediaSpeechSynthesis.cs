@@ -71,8 +71,20 @@ namespace TextToSpeech.SpeechManager
 
 		public void SetAllSettings(SpeechSettings settings)
 		{
-			SetVoice(settings.Voice);
-			SetRate(settings.Rate);
+			try
+			{
+				SetVoice(settings.Voice);
+			}
+			catch (Exception)
+			{
+			}
+			try
+			{
+				SetRate(settings.Rate);
+			}
+			catch (Exception)
+			{
+			}
 		}
 
 		private void EndSpeaking(MediaPlayer sender, object args)

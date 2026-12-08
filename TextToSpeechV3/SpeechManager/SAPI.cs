@@ -48,7 +48,7 @@ namespace TextToSpeech.SpeechManager
 				_isSpeaking = true;
 				int queueID = _spVoice.Speak(text, SpeechVoiceSpeakFlags.SVSFlagsAsync | SpeechVoiceSpeakFlags.SVSFPurgeBeforeSpeak);
 			}
-			return null;
+			return Task.CompletedTask;
 		}
 		public void StopSpeaking()
 		{
@@ -63,6 +63,11 @@ namespace TextToSpeech.SpeechManager
 		{
 			ISpeechObjectTokens voices = new SpVoice().GetVoices();
 
+			if (voices.Count == 0)
+			{
+				return;
+			}
+
 			for (int i = 0; i < voices.Count; i++)
 			{
 				SpObjectToken voice = voices.Item(i);
@@ -76,12 +81,12 @@ namespace TextToSpeech.SpeechManager
 		}
 		public void SetRate(double rate)
 		{
-			_spVoice.Rate = ConvertDoubleToInt(rate);
+			_spVoice.Rate = Math.Clamp(ConvertDoubleToInt(rate), -10, 10);
 		}
 
 		public void SetVolume(double volume)
 		{
-			_spVoice.Volume = ConvertDoubleToInt(volume) * 100;
+			_spVoice.Volume = Math.Clamp(ConvertDoubleToInt(volume) * 100, 0, 100);
 		}
 
 		/// <summary>
@@ -110,9 +115,27 @@ namespace TextToSpeech.SpeechManager
 
 		public void SetAllSettings(SpeechSettings settings)
 		{
-			SetVoice(settings.Voice);
-			SetRate(settings.Rate);
-			SetVolume(settings.Volume);
+			try
+			{
+				SetVoice(settings.Voice);
+			}
+			catch (Exception)
+			{
+			}
+			try
+			{
+				SetRate(settings.Rate);
+			}
+			catch (Exception)
+			{
+			}
+			try
+			{
+				SetVolume(settings.Volume);
+			}
+			catch (Exception)
+			{
+			}
 		}
 
 	}

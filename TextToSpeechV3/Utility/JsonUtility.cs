@@ -21,7 +21,7 @@ namespace TextToSpeech.Utility
 			try
 			{
 				result = JsonSerializer.Deserialize<T>(json);
-				return true;
+				return result != null;
 			}
 			catch
 			{

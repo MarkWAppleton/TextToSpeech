@@ -21,6 +21,10 @@ namespace TextToSpeech.Services
 			snippingTool.ShowDialog();
 			_takingScreenshot = false;
 			ObjectPositionAndSize screenshotDetails = snippingTool.Result;
+			if (screenshotDetails == null)
+			{
+				return;
+			}
 
 			Settings.Default.ScreenshotSettings = JsonSerializer.Serialize(screenshotDetails);
 			Settings.Default.Save();

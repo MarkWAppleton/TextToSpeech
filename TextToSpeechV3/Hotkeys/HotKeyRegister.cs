@@ -34,7 +34,13 @@ namespace TextToSpeech.Hotkeys
 			{
 				if (msg.message == WmHotKey && (int)(msg.wParam) == _id)
 				{
-					HotkeyTriggered?.Invoke(this, EventArgs.Empty);
+					try
+					{
+						HotkeyTriggered?.Invoke(this, EventArgs.Empty);
+					}
+					catch (Exception)
+					{
+					}
 				}
 			}
 		}
