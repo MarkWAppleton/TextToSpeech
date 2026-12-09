@@ -26,6 +26,10 @@ namespace TextToSpeech.Hotkeys
 		public void UnregisterHotkey()
 		{
 			UnregisterHotKey(_hWnd, _id);
+			// ThreadPreprocessMessage is a static event; leaving this
+			// subscription in place would root this instance forever and
+			// leak it (plus the window it holds) on every re-registration.
+			ComponentDispatcher.ThreadPreprocessMessage -= ThreadPreprocessMessageMethod;
 		}
 
 		private void ThreadPreprocessMessageMethod(ref MSG msg, ref bool handled)

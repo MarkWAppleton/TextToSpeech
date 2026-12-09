@@ -13,10 +13,10 @@ namespace TextToSpeech.Services.ImagePrcessingStages
 			try
 			{
 				// Convert System.Drawing.Bitmap to OpenCvSharp's Mat
-				Mat originalMat = original.ToMat();
+				using Mat originalMat = original.ToMat();
 
 				// Apply Gaussian blur
-				Mat thresholdedMat = new Mat();
+				using Mat thresholdedMat = new Mat();
 
 				/*
 				 * Adjusting the thresholding parameters and choosing the appropriate thresholding method can help enhance the visibility of text in the image.

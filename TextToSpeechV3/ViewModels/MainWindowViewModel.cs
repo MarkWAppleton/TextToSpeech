@@ -128,10 +128,19 @@ namespace TextToSpeech.ViewModels
 					ImageProcessingService = ImageProcessingServiceFactory.CreateService(EnumImageProcessingStages.GrayScale),
 					ImageProcessingConfig = ImageProcessingConfigFactory.CreateConfig(EnumImageProcessingStages.GrayScale),
 				};
-				var processed2 = grayScale.ImageProcessingService.ProcessImage(processed);
+				Bitmap processed2 = grayScale.ImageProcessingService.ProcessImage(processed);
 
-				string orcResult = _ocrEngine.RunOcr(processed2);
-				_speechManager.SpeakText(TextProcessing.ProcessTextForSpeech(orcResult));
+				try
+				{
+					string orcResult = _ocrEngine.RunOcr(processed2);
+					_speechManager.SpeakText(TextProcessing.ProcessTextForSpeech(orcResult));
+				}
+				finally
+				{
+					processed2.Dispose();
+					processed.Dispose();
+					snippingResult.Dispose();
+				}
 			}
 			catch (Exception)
 			{
@@ -162,6 +171,7 @@ namespace TextToSpeech.ViewModels
 					Bitmap image = _createBitmapService.CreateBitmap(screenshotLocation.ToRectangle());
 					string orcResult = _ocrEngine.RunOcr(image);
 					_speechManager.SpeakText(TextProcessing.ProcessTextForSpeech(orcResult));
+					image.Dispose();
 				}
 			}
 			catch (Exception)

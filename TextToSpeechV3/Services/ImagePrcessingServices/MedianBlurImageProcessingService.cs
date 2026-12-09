@@ -18,10 +18,10 @@ namespace TextToSpeech.Services.ImagePrcessingStages
 					innerConfig = new MedianBlurImageProcessingConfig();
 				}
 				// Convert System.Drawing.Bitmap to OpenCvSharp's Mat
-				Mat originalMat = original.ToMat();
+				using Mat originalMat = original.ToMat();
 
 				// Apply Gaussian blur
-				Mat medianBlurredMat = new Mat();
+				using Mat medianBlurredMat = new Mat();
 				Cv2.MedianBlur(originalMat, medianBlurredMat, ksize: innerConfig.Size);
 
 				// Convert the Mat back to Bitmap

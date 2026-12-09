@@ -18,7 +18,7 @@ namespace TextToSpeech.Services.ImagePrcessingStages
 					innerConfig = new GrayScaleImageProcessingConfig();
 				}
 				// Convert System.Drawing.Bitmap to OpenCvSharp's Mat
-				Mat originalMat = original.ToMat();
+				using Mat originalMat = original.ToMat();
 
 				if (originalMat.Channels() == 1)
 				{
@@ -26,7 +26,7 @@ namespace TextToSpeech.Services.ImagePrcessingStages
 				}
 
 				// Convert the image to grayscale
-				Mat grayMat = new Mat();
+				using Mat grayMat = new Mat();
 				Cv2.CvtColor(originalMat, grayMat, ColorConversionCodes.BGR2GRAY);
 
 				// Convert the Mat back to Bitmap

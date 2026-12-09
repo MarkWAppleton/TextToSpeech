@@ -26,10 +26,10 @@ namespace TextToSpeech.Services.ImagePrcessingStages
 				}
 
 				// Convert System.Drawing.Bitmap to OpenCvSharp's Mat
-				Mat originalMat = original.ToMat();
+				using Mat originalMat = original.ToMat();
 
 				// Apply Gaussian blur
-				Mat gaussianBlurredMat = new Mat();
+				using Mat gaussianBlurredMat = new Mat();
 				Cv2.GaussianBlur(originalMat, gaussianBlurredMat, new Size(innerConfig.Width, innerConfig.Height), sigmaX: innerConfig.SigmaX, sigmaY: innerConfig.SigmaY);
 
 				// Convert the Mat back to Bitmap

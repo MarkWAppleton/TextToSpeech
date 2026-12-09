@@ -9,8 +9,10 @@ namespace TextToSpeech.Services
 		public Bitmap CreateBitmap(Rectangle screenLocation)
 		{
 			Bitmap bmp = new Bitmap(screenLocation.Width, screenLocation.Height, PixelFormat.Format32bppArgb);
-			Graphics graphics = Graphics.FromImage(bmp);
-			graphics.CopyFromScreen(screenLocation.Left, screenLocation.Top, 0, 0, bmp.Size, CopyPixelOperation.SourceCopy);
+			using (Graphics graphics = Graphics.FromImage(bmp))
+			{
+				graphics.CopyFromScreen(screenLocation.Left, screenLocation.Top, 0, 0, bmp.Size, CopyPixelOperation.SourceCopy);
+			}
 			return bmp;
 		}
 	}
