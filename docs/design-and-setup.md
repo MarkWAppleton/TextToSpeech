@@ -22,15 +22,20 @@ The main window is hidden (`ShowInTaskbar="False"`, `Visibility="Hidden"`); the 
 | Legacy speech | COM reference to SAPI (`SpeechLib` 5.4, embedded interop types) |
 | Modern speech | Windows.Media.SpeechSynthesis (WinRT) |
 | Serialization | System.Text.Json via `JsonUtility` |
-| Solution layout | `TextToSpeechV3.sln` at repo root; single project `TextToSpeechV3/` (namespace `TextToSpeech`, assembly `TextToSpeech`) |
+| Tests | xUnit (`TextToSpeechV3.Tests`), 27 regression tests for the crash fixes |
+| Solution layout | `TextToSpeechV3.sln` at repo root; app project `TextToSpeechV3/` (namespace `TextToSpeech`, assembly `TextToSpeech`) + test project `TextToSpeechV3.Tests/` (namespace `TextToSpeech.Tests.<Folder>`, mirroring the app's folders) |
 
 ## Project layout
 
 ```
 TextToSpeechV3/
-├── App.xaml(.cs)              # Application entry; no custom startup logic
+├── App.xaml(.cs)              # Application entry; OnStartup registers a global
+│                              #   DispatcherUnhandledException handler that marks
+│                              #   exceptions handled (last-resort crash net)
 ├── Hotkeys/                   # Global hotkey registration (Win32)
-│   ├── HotKeyRegister.cs      #   registers a key combo against the MainWindow handle
+│   ├── HotKeyRegister.cs      #   registers a key combo against the MainWindow handle;
+│   │                          #   invokes HotkeyTriggered inside try/catch so a
+│   │                          #   failing handler cannot reach the dispatcher
 │   ├── IHotKeyRegister.cs
 │   └── EnumKeys.cs, EnumKeyModifiers.cs
 ├── Model/
@@ -68,7 +73,8 @@ TextToSpeechV3/
 │   └── AboutView.xaml
 ├── Utility/
 │   ├── RelayCommand.cs, EnumFeatures.cs, EnumImageProcessingStages.cs
-│   ├── JsonUtility.cs, TextProcessing.cs (speech text cleanup)
+│   ├── JsonUtility.cs, TextProcessing.cs (speech text cleanup; no Regex.Unescape —
+│   │                          #   backslash-laden OCR text passes through safely)
 │   └── Converters/ (BitmapConverter, FlagEnumConverter)
 ├── Properties/
 │   └── Settings.settings       # two user-scoped strings: SpeechSettings, ScreenshotSettings
@@ -104,6 +110,7 @@ Instant Screenshot (Ctrl+NumPad8):
 
 Set Screenshot Location (Ctrl+NumPad5):
   SnippingTool dialog → region serialised to Settings.Default.ScreenshotSettings
+  (Escape during the snip leaves the saved region untouched)
 
 Speak Screenshot (Ctrl+NumPad6):
   ScreenshotSettings deserialised → CreateBitmapService.CreateBitmap(rect)
@@ -116,7 +123,7 @@ Stages are modelled as `ImageProcessingStage { IImageProcessingService, IImagePr
 
 ### Speech engines
 
-`ISpeechManager` abstracts speaking; `SpeechManagerFactory` returns `SAPI` (COM SpeechLib) or `WindowsMediaSpeechSynthesis` based on `EnumSpeechEngine`. Settings changes call `SetAllSettings` on the active manager; changing settings in the dialog also unregisters and re-registers all hotkeys.
+`ISpeechManager` abstracts speaking; `SpeechManagerFactory` returns `SAPI` (COM SpeechLib) or `WindowsMediaSpeechSynthesis` based on `EnumSpeechEngine`. Unknown engine values (e.g. from corrupt settings JSON) fall back to Legacy — the factory never returns null. `SAPI` clamps `Rate` to −10..10 and `Volume` to 0..100, and bails out of `SetVoice` when no SAPI voices are installed. `SetAllSettings` swallows per-setter failures on both engines, so a bad settings value cannot crash startup or the settings dialog. Settings changes call `SetAllSettings` on the active manager; changing settings in the dialog also unregisters and re-registers all hotkeys.
 
 ### Settings persistence
 
@@ -125,20 +132,33 @@ Two user-scoped string settings hold serialised JSON:
 - `SpeechSettings` — `SpeechSettings` object (voice, rate, volume, engine, hotkey map).
 - `ScreenshotSettings` — `ObjectPositionAndSize` for the fixed read region.
 
-Both are read with `JsonUtility.DeserializeOrDefault`/`TryDeserialize`, so missing or corrupt values fall back to defaults rather than crashing.
+Both are read with `JsonUtility.DeserializeOrDefault`/`TryDeserialize`, so missing or corrupt values fall back to defaults rather than crashing. `TryDeserialize` returns `false` when the JSON deserialises to null (e.g. the literal string `"null"`), so a degenerate value is treated as "no data". On the write side, `SetScreenshotLocation` skips the save entirely when the user Escapes the snip, and `ReadScreenshotHotkeyMethod` additionally rejects null or zero-size regions before capturing.
+
+### Error handling policy
+
+Failures are deliberately swallowed silently — no error dialogs. A failed operation (clipboard read, snip, OCR, speech) does nothing on that hotkey press and the user is free to retry. Defence in depth:
+
+1. Each hotkey handler and settings command in `MainWindowViewModel` wraps its body in `try/catch`.
+2. `HotKeyRegister.ThreadPreprocessMessageMethod` invokes `HotkeyTriggered` inside try/catch, so no handler exception can reach the WPF dispatcher.
+3. `App.DispatcherUnhandledException` marks any remaining UI-thread exception handled, as a last-resort net against process death.
+4. Input validation rejects degenerate data before it can throw (zero-size regions, null bitmaps, empty OCR lists, out-of-range speech settings).
+
+The crash fixes and their guard rails are locked in by the xUnit regression suite in `TextToSpeechV3.Tests/` (`Utility/TextProcessingTests`, `Utility/JsonUtilityTests`, `SpeechManager/SpeechManagerFactoryTests`, `SpeechManager/SapiTests`); two `OldImplementation_*` tests prove the original crash mechanisms (Regex.Unescape, SAPI volume 500) really threw.
 
 ## Setup / build
 
 1. Windows 10+ (WinRT speech APIs require build 19041 target; OpenCV and Tesseract are x64/x86 native — build the **x64** platform, `AnyCPU` is also defined but native packages matter).
-2. .NET 8 SDK (desktop workload; WPF + WinForms).
-3. `dotnet build TextToSpeechV3.sln` or open in Visual Studio 2022 and run. The `tessdata` files are copied to the output directory automatically; OCR resolves them relative to the working directory (`./tessdata`).
-4. No external services, keys, or installation steps beyond the .NET runtime. End users need the .NET 8 Desktop Runtime.
+2. .NET 8 SDK (desktop workload; WPF + WinForms) and Visual Studio 2022+ with the desktop workload.
+3. Build with Visual Studio or `MSBuild.exe TextToSpeechV3.sln` — the `SpeechLib` COM reference cannot be resolved by `dotnet build` (it fails with MSB4803: "ResolveComReference is not supported on the .NET Core version of MSBuild"). The `tessdata` files are copied to the output directory automatically; OCR resolves them relative to the working directory (`./tessdata`).
+4. Tests: run from Visual Studio Test Explorer, or `vstest.console.exe TextToSpeechV3.Tests\bin\...\TextToSpeechV3.Tests.dll`. The SAPI tests need a machine with SAPI voices installed (any normal Windows desktop).
+5. No external services, keys, or installation steps beyond the .NET runtime. End users need the .NET 8 Desktop Runtime.
 
 ## Known quirks / in-progress notes
 
-- Error dialogs in `MainWindowViewModel` are commented out (`_mainWindow.ShowError`) — exceptions in hotkey handlers are currently swallowed.
+- Exceptions are swallowed by design (no error dialogs) — see "Error handling policy" above. A failed operation is a silent no-op for that hotkey press.
 - The grayscale stage in `InstantScreenshotHotkeyMethod` is marked temporary; the configurable pipeline from `ImageProcessingSettingsViewModel` is not yet wired into the instant-screenshot path.
 - `CopyTextFromScreenService` has a hard-coded 80 ms clipboard wait (TODO: configurable).
 - Instant screenshot historically only supports the main monitor and top-left→bottom-right drags (per README).
 - The `Images`/`Image` display properties on the main window are commented out in both VM and XAML.
 - Property names in the VM are bound by string (`OnPropertyChanged(nameof(...))`), and `Settings`/`Image`/`Images` lack change notification in their setters — only `OnPropertyChanged(nameof(Settings))` is raised explicitly after settings close.
+- `WindowsMediaSpeechSynthesis.SetVolume` still throws `NotImplementedException` and `_isSpeaking` can stick after `Pause()` — the Windows 10 engine remains a partial implementation (not exercised by the default Legacy engine).
