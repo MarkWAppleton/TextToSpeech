@@ -118,21 +118,36 @@ namespace TextToSpeech.Tests.ViewModels
 		}
 
 		/// <summary>
-		/// Documents a latent bug: moving the last stage down throws
-		/// ArgumentOutOfRangeException, because ListExtentions.MoveItem removes
-		/// the item first and then inserts at the now out-of-bounds original
-		/// index. The method has no try/catch and no index guard. If this is
-		/// fixed in the view model, this test should be changed to assert a
-		/// no-op instead.
+		/// Crash-fix guard: moving the last stage down must be a silent no-op,
+		/// not an ArgumentOutOfRangeException from inserting past the end of
+		/// the list.
 		/// </summary>
 		[Fact]
-		public void MoveDownStageInImageProcessingPipelineMethod_OnLastStage_Throws()
+		public void MoveDownStageInImageProcessingPipelineMethod_OnLastStage_IsNoOp()
 		{
 			ImageProcessingSettingsViewModel viewModel = CreateViewModel();
 			ImageProcessingStage resize = viewModel.ImageProcessingPipeline[0];
 
-			Assert.Throws<ArgumentOutOfRangeException>(() =>
-				viewModel.MoveDownStageInImageProcessingPipelineMethod(resize));
+			viewModel.MoveDownStageInImageProcessingPipelineMethod(resize);
+
+			Assert.Single(viewModel.ImageProcessingPipeline);
+			Assert.Same(resize, viewModel.ImageProcessingPipeline[0]);
+		}
+
+		/// <summary>
+		/// Crash-fix guard: moving the first stage up must be a silent no-op,
+		/// not an ArgumentOutOfRangeException from inserting at index -1.
+		/// </summary>
+		[Fact]
+		public void MoveUpStageInImageProcessingPipelineMethod_OnFirstStage_IsNoOp()
+		{
+			ImageProcessingSettingsViewModel viewModel = CreateViewModel();
+			ImageProcessingStage resize = viewModel.ImageProcessingPipeline[0];
+
+			viewModel.MoveUpStageInImageProcessingPipelineMethod(resize);
+
+			Assert.Single(viewModel.ImageProcessingPipeline);
+			Assert.Same(resize, viewModel.ImageProcessingPipeline[0]);
 		}
 
 		[Fact]
@@ -146,15 +161,6 @@ namespace TextToSpeech.Tests.ViewModels
 			Assert.Equal(EnumImageProcessingStages.GaussianBlur, viewModel.ImageProcessingStages[2]);
 			Assert.Equal(EnumImageProcessingStages.MedianBlur, viewModel.ImageProcessingStages[3]);
 			Assert.Equal(EnumImageProcessingStages.Threshholding, viewModel.ImageProcessingStages[4]);
-		}
-
-		[Fact]
-		public void ThresholdTypes_ListsOpenCvThresholdTypes()
-		{
-			ImageProcessingSettingsViewModel viewModel = CreateViewModel();
-
-			Assert.NotEmpty(viewModel.ThresholdTypes);
-			Assert.Contains(OpenCvSharp.ThresholdTypes.Binary, viewModel.ThresholdTypes);
 		}
 
 		[Fact]

@@ -49,13 +49,6 @@ namespace TextToSpeech.ViewModels
 			} 
 		}
 
-		//TODO https://stackoverflow.com/questions/1547124/wpf-combobox-listbox-with-multiselect-based-on-enum-with-flags
-		public ObservableCollection<ThresholdTypes> ThresholdTypes {
-			get
-			{
-				return new ObservableCollection<ThresholdTypes>(Enum.GetValues(typeof (ThresholdTypes)).Cast<ThresholdTypes>());
-			}
-		}
 		#endregion
 
 		#region COMMANDS
@@ -86,7 +79,6 @@ namespace TextToSpeech.ViewModels
 			_runPipelineButtonCommand = new RelayCommand<string>(RunPipelineButtonCommandMethod);
 			_readScreenshotCommand = new RelayCommand<string>(ReadScreenshotCommandMethod);
 			_addStageToImageProcessingPipeline = new RelayCommand<EnumImageProcessingStages>(AddStageToImageProcessingPipelineMethod);
-			_deleteStageFromImageProcessingPipeline = new RelayCommand<ImageProcessingStage>(DeleteStageFromImageProcessingPipelineDeleteMethod);
 			_deleteStageFromImageProcessingPipeline = new RelayCommand<ImageProcessingStage>(DeleteStageFromImageProcessingPipelineDeleteMethod);
 			_moveUpStageInImageProcessingPipeline = new RelayCommand<ImageProcessingStage>(MoveUpStageInImageProcessingPipelineMethod);
 			_moveDownStageInImageProcessingPipeline = new RelayCommand<ImageProcessingStage>(MoveDownStageInImageProcessingPipelineMethod);
@@ -177,13 +169,21 @@ namespace TextToSpeech.ViewModels
 		public void MoveUpStageInImageProcessingPipelineMethod(ImageProcessingStage toMoveUp)
 		{
 			int oldIndex = _imageProcessingPipeline.IndexOf(toMoveUp);
-			_imageProcessingPipeline.MoveItem(toMoveUp, --oldIndex);
+			if (oldIndex <= 0)
+			{
+				return;
+			}
+			_imageProcessingPipeline.MoveItem(toMoveUp, oldIndex - 1);
 			OnPropertyChanged(nameof(ImageProcessingPipeline));
 		}
 		public void MoveDownStageInImageProcessingPipelineMethod(ImageProcessingStage toMoveDown)
 		{
 			int oldIndex = _imageProcessingPipeline.IndexOf(toMoveDown);
-			_imageProcessingPipeline.MoveItem(toMoveDown, ++oldIndex);
+			if (oldIndex < 0 || oldIndex >= _imageProcessingPipeline.Count - 1)
+			{
+				return;
+			}
+			_imageProcessingPipeline.MoveItem(toMoveDown, oldIndex + 1);
 			OnPropertyChanged(nameof(ImageProcessingPipeline));
 		}
 
