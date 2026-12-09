@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Input;
 using TextToSpeech.Model;
+using TextToSpeech.Tests.TestHelpers;
 using TextToSpeech.ViewModels;
 using TextToSpeech.Views;
 using Xunit;

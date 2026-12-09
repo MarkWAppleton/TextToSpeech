@@ -4,6 +4,7 @@ using System.Windows;
 using TextToSpeech.Hotkeys;
 using TextToSpeech.Model;
 using TextToSpeech.SpeechManager;
+using TextToSpeech.Tests.TestHelpers;
 using TextToSpeech.Utility;
 using TextToSpeech.ViewModels;
 using TextToSpeech.Views;
