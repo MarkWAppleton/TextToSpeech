@@ -228,7 +228,7 @@ namespace TextToSpeech.ViewModels
 				return;
 			}
 
-			Properties.Settings.Default.SpeechSettings = JsonSerializer.Serialize(Settings);
+			Properties.Settings.Default.SpeechSettings = JsonSerializer.Serialize(Settings, SettingsJson.Options);
 			Properties.Settings.Default.Save();
 			_view.SpeechSettings = Settings.ShallowClone();
 			CloseAction();
@@ -241,7 +241,7 @@ namespace TextToSpeech.ViewModels
 				return;
 			}
 
-			Properties.Settings.Default.SpeechSettings = JsonSerializer.Serialize(Settings);
+			Properties.Settings.Default.SpeechSettings = JsonSerializer.Serialize(Settings, SettingsJson.Options);
 			Properties.Settings.Default.Save();
 			_view.SpeechSettings = Settings.ShallowClone();
 		}

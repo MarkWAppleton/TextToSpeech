@@ -2,8 +2,10 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Drawing;
 using System.Text.RegularExpressions;
+using System.Text.Json;
 using System.Windows.Media.Imaging;
 using TextToSpeech.Hotkeys;
 using TextToSpeech.Model;
@@ -31,6 +33,7 @@ namespace TextToSpeech.ViewModels
 		private ICreateBitmapService _createBitmapService = new CreateBitmapService();
 		private Dictionary<EnumFeature, IHotKeyRegister> _activeHotkeys = new Dictionary<EnumFeature, IHotKeyRegister>();
 		private MainWindow _mainWindow;
+		private readonly Action<string> _showLoadError;
 		#endregion
 
 		#region PUBLIC PROPERTIES
@@ -57,19 +60,13 @@ namespace TextToSpeech.ViewModels
 		#endregion
 
 		#region CONSTRUTORS
-		public MainWindowViewModel(MainWindow mainWindow)
+		public MainWindowViewModel(MainWindow mainWindow, Action<string> showLoadError = null)
 		{
 			_mainWindow = mainWindow;
+			_showLoadError = showLoadError ?? mainWindow.ShowError;
 			Images = new ObservableCollection<BitmapImage>();
 			string speechSettingsJson = Properties.Settings.Default.SpeechSettings;
-			Settings = JsonUtility.DeserializeOrDefault(speechSettingsJson,
-				new SpeechSettings()
-				{
-					Rate = 1.6,
-					Volume = 1,
-					Voice = "",
-					Engine = EnumSpeechEngine.Legacy,
-				});
+			Settings = LoadSpeechSettings(speechSettingsJson, _showLoadError);
 			_speechSettings = Settings;
 
 			_speechManager = SpeechManagerFactory.CreateSpeechManager(_speechSettings);
@@ -86,6 +83,45 @@ namespace TextToSpeech.ViewModels
 		#endregion
 
 		#region PUBLIC METHODS
+
+		/// <summary>
+		/// Loads the persisted speech settings, falling back to defaults when
+		/// the payload cannot be read. Load failures are surfaced to the user.
+		/// </summary>
+		internal static SpeechSettings LoadSpeechSettings(string json, Action<string> showLoadError)
+		{
+			SettingsLoadResult<SpeechSettings> loadResult = JsonUtility.LoadSettings(json, SpeechSettings.CreateDefault());
+			SpeechSettings settings = loadResult.Value;
+			settings.Sanitize();
+			if (loadResult.Status == SettingsLoadStatus.Failed)
+			{
+				showLoadError?.Invoke(
+					"Your saved settings could not be loaded and defaults are being used instead." + Environment.NewLine +
+					"Saving the settings will replace the stored copy." + Environment.NewLine +
+					"Details: " + loadResult.Error?.Message);
+				return settings;
+			}
+
+			if (loadResult.RequiresMigration)
+			{
+				PersistMigratedSpeechSettings(settings);
+			}
+			return settings;
+		}
+
+		private static void PersistMigratedSpeechSettings(SpeechSettings settings)
+		{
+			try
+			{
+				Properties.Settings.Default.SpeechSettings = JsonSerializer.Serialize(settings, SettingsJson.Options);
+				Properties.Settings.Default.Save();
+				Trace.TraceInformation("Migrated stored speech settings to schema version {0}.", SettingsJson.CurrentSchemaVersion);
+			}
+			catch (Exception ex)
+			{
+				Trace.TraceError("Could not persist migrated speech settings: {0}", ex.Message);
+			}
+		}
 
 		public void SpeakHotKeyMethod(object sender, EventArgs e)
 		{
@@ -163,8 +199,13 @@ namespace TextToSpeech.ViewModels
 			try
 			{
 				string screenshotLocationJson = Properties.Settings.Default.ScreenshotSettings;
-				if (JsonUtility.TryDeserialize(screenshotLocationJson, out ObjectPositionAndSize screenshotLocation)
-					&& screenshotLocation != null
+				SettingsLoadResult<ObjectPositionAndSize> loadResult = JsonUtility.LoadSettings<ObjectPositionAndSize>(screenshotLocationJson, null);
+				ObjectPositionAndSize screenshotLocation = loadResult.Value;
+				if (loadResult.Status == SettingsLoadStatus.Failed)
+				{
+					Trace.TraceError("Screenshot location settings could not be loaded: {0}", loadResult.Error?.Message);
+				}
+				if (screenshotLocation != null
 					&& screenshotLocation.Width > 0
 					&& screenshotLocation.Height > 0)
 				{

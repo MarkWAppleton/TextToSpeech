@@ -46,5 +46,17 @@ namespace TextToSpeech.Properties {
                 this["ScreenshotSettings"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool SettingsUpgradePerformed {
+            get {
+                return ((bool)(this["SettingsUpgradePerformed"]));
+            }
+            set {
+                this["SettingsUpgradePerformed"] = value;
+            }
+        }
     }
 }

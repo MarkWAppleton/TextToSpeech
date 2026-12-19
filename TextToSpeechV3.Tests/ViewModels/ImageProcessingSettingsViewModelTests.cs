@@ -118,9 +118,7 @@ namespace TextToSpeech.Tests.ViewModels
 		}
 
 		/// <summary>
-		/// Crash-fix guard: moving the last stage down must be a silent no-op,
-		/// not an ArgumentOutOfRangeException from inserting past the end of
-		/// the list.
+		/// Moving the last stage down is a silent no-op.
 		/// </summary>
 		[Fact]
 		public void MoveDownStageInImageProcessingPipelineMethod_OnLastStage_IsNoOp()
@@ -135,8 +133,7 @@ namespace TextToSpeech.Tests.ViewModels
 		}
 
 		/// <summary>
-		/// Crash-fix guard: moving the first stage up must be a silent no-op,
-		/// not an ArgumentOutOfRangeException from inserting at index -1.
+		/// Moving the first stage up is a silent no-op.
 		/// </summary>
 		[Fact]
 		public void MoveUpStageInImageProcessingPipelineMethod_OnFirstStage_IsNoOp()

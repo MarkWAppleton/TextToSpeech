@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Threading;
+using TextToSpeech.Utility;
 
 namespace TextToSpeech
 {
@@ -12,6 +13,7 @@ namespace TextToSpeech
 		protected override void OnStartup(StartupEventArgs e)
 		{
 			base.OnStartup(e);
+			SettingsUpgradeService.CreateDefault().UpgradeIfNeeded();
 			DispatcherUnhandledException += App_DispatcherUnhandledException;
 		}
 

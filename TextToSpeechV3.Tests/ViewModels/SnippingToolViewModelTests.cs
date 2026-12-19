@@ -143,9 +143,8 @@ namespace TextToSpeech.Tests.ViewModels
 		}
 
 		/// <summary>
-		/// Crash-fix guard: Escape outside a snip ends the tool with a null
-		/// result, which SetScreenshotLocation treats as "keep the saved
-		/// region".
+		/// Escape outside a snip ends the tool with a null result, which
+		/// means "keep the saved region".
 		/// </summary>
 		[Fact]
 		public void KeyUpMethod_EscapeWithoutSnip_SetsNullResultAndCloses()

@@ -2,6 +2,7 @@
 using TextToSpeech.Model;
 using TextToSpeech.Properties;
 using TextToSpeech.Services.Interfaces;
+using TextToSpeech.Utility;
 using TextToSpeech.Views;
 
 namespace TextToSpeech.Services
@@ -26,7 +27,7 @@ namespace TextToSpeech.Services
 				return;
 			}
 
-			Settings.Default.ScreenshotSettings = JsonSerializer.Serialize(screenshotDetails);
+			Settings.Default.ScreenshotSettings = JsonSerializer.Serialize(screenshotDetails, SettingsJson.Options);
 			Settings.Default.Save();
 		}
 	}

@@ -5,8 +5,7 @@ using Xunit;
 namespace TextToSpeech.Tests.SpeechManager
 {
 	/// <summary>
-	/// Crash fix: CreateSpeechManager used to return null for an unrecognised
-	/// engine value, so every later _speechManager call was a NullReferenceException.
+	/// An unrecognised engine falls back to the legacy manager, never null.
 	/// </summary>
 	public class SpeechManagerFactoryTests
 	{

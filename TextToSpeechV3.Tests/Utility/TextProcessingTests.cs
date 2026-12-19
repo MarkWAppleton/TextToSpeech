@@ -6,8 +6,7 @@ using Xunit;
 namespace TextToSpeech.Tests.Utility
 {
 	/// <summary>
-	/// Crash fix: Regex.Unescape threw ArgumentException on OCR text
-	/// containing stray backslashes (e.g. "C:\Users\...").
+	/// OCR text can contain stray backslashes; unescaping must not throw.
 	/// </summary>
 	public class TextProcessingTests
 	{

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TextToSpeech.Hotkeys;
 using TextToSpeech.Model;
 using TextToSpeech.SpeechManager;
@@ -112,20 +113,13 @@ namespace TextToSpeech.Tests.ViewModels
 		}
 
 		/// <summary>
-		/// Crash-fix guard: degenerate saved regions (empty setting, the
-		/// literal "null", zero-size region) must be rejected silently instead
-		/// of crashing the capture.
+		/// Degenerate saved regions (empty, the literal "null", zero-size) are
+		/// rejected silently.
 		/// </summary>
 		[Fact]
 		public void ReadScreenshotHotkeyMethod_DegenerateRegions_AreSilentNoOps()
 		{
-			string[] degenerateRegions = new string[]
-			{
-				"",
-				"null",
-				"{\"XCoordinate\":0,\"YCoordinate\":0,\"Width\":0,\"Height\":0}",
-				"not json at all",
-			};
+			string[] degenerateRegions = new string[] { "", "null", "{\"XCoordinate\":0,\"YCoordinate\":0,\"Width\":0,\"Height\":0}", "not json at all" };
 
 			StaThreadHelper.Run(() =>
 			{
@@ -143,8 +137,126 @@ namespace TextToSpeech.Tests.ViewModels
 				finally
 				{
 					TextToSpeech.Properties.Settings.Default.ScreenshotSettings = original;
+					TextToSpeech.Properties.Settings.Default.Save();
 				}
 			});
+		}
+
+		/// <summary>
+		/// Settings-load behaviour, tested via the static LoadSpeechSettings.
+		/// </summary>
+		[Fact]
+		public void LoadSpeechSettings_EmptyJson_ReturnsDefaultsWithoutError()
+		{
+			List<string> errors = new List<string>();
+
+			SpeechSettings settings = MainWindowViewModel.LoadSpeechSettings("", errors.Add);
+
+			Assert.Equal(SpeechSettings.DefaultRate, settings.Rate);
+			Assert.Equal(SpeechSettings.DefaultVolume, settings.Volume);
+			Assert.Empty(errors);
+		}
+
+		[Fact]
+		public void LoadSpeechSettings_LegacyPayload_ClampsOutOfRangeValues()
+		{
+			List<string> errors = new List<string>();
+			string legacyJson = "{\"Rate\":999,\"Volume\":50,\"Engine\":0,\"Hotkeys\":{\"0\":{\"Key\":83,\"Modifier\":2}}}";
+
+			SpeechSettings settings = MainWindowViewModel.LoadSpeechSettings(legacyJson, errors.Add);
+
+			Assert.Equal(2, settings.Rate);
+			Assert.Equal(1, settings.Volume);
+			Assert.Equal(SettingsJson.CurrentSchemaVersion, settings.SchemaVersion);
+			Assert.Equal(Keys.NumPad9, settings.Hotkeys[EnumFeature.Speak].Key);
+			Assert.Empty(errors);
+		}
+
+		[Fact]
+		public void LoadSpeechSettings_CorruptPayload_UsesDefaultsAndSurfacesError()
+		{
+			List<string> errors = new List<string>();
+
+			SpeechSettings settings = MainWindowViewModel.LoadSpeechSettings("{not json", errors.Add);
+
+			Assert.Equal(SpeechSettings.DefaultRate, settings.Rate);
+			Assert.Single(errors);
+			Assert.Contains("could not be loaded", errors[0]);
+		}
+
+		[Fact]
+		public void LoadSpeechSettings_CorruptPayload_DoesNotTouchStoredFile()
+		{
+			string corrupt = "{not json";
+			string original = TextToSpeech.Properties.Settings.Default.SpeechSettings;
+			try
+			{
+				TextToSpeech.Properties.Settings.Default.SpeechSettings = corrupt;
+
+				MainWindowViewModel.LoadSpeechSettings(corrupt, _ => { });
+
+				// A failed load leaves the stored payload untouched.
+				Assert.Equal(corrupt, TextToSpeech.Properties.Settings.Default.SpeechSettings);
+			}
+			finally
+			{
+				TextToSpeech.Properties.Settings.Default.SpeechSettings = original;
+				TextToSpeech.Properties.Settings.Default.Save();
+			}
+		}
+
+		[Fact]
+		public void LoadSpeechSettings_NewerSchemaPayload_DoesNotTouchStoredFile()
+		{
+			string newer = "{\"SchemaVersion\":99,\"Rate\":1.6}";
+			string original = TextToSpeech.Properties.Settings.Default.SpeechSettings;
+			try
+			{
+				TextToSpeech.Properties.Settings.Default.SpeechSettings = newer;
+
+				List<string> errors = new List<string>();
+				SpeechSettings settings = MainWindowViewModel.LoadSpeechSettings(newer, errors.Add);
+
+				Assert.Equal(SpeechSettings.DefaultRate, settings.Rate);
+				Assert.Single(errors);
+				Assert.Equal(newer, TextToSpeech.Properties.Settings.Default.SpeechSettings);
+			}
+			finally
+			{
+				TextToSpeech.Properties.Settings.Default.SpeechSettings = original;
+				TextToSpeech.Properties.Settings.Default.Save();
+			}
+		}
+
+		[Fact]
+		public void LoadSpeechSettings_LegacyPayload_RewritesStoredFileInCurrentFormat()
+		{
+			List<string> errors = new List<string>();
+			string legacyJson = "{\"Rate\":1.6,\"Volume\":1,\"Engine\":0,\"Hotkeys\":{\"0\":{\"Key\":83,\"Modifier\":2}}}";
+			string original = TextToSpeech.Properties.Settings.Default.SpeechSettings;
+			try
+			{
+				TextToSpeech.Properties.Settings.Default.SpeechSettings = legacyJson;
+
+				SpeechSettings settings = MainWindowViewModel.LoadSpeechSettings(legacyJson, errors.Add);
+
+				string migrated = TextToSpeech.Properties.Settings.Default.SpeechSettings;
+				Assert.NotEqual(legacyJson, migrated);
+				Assert.Contains("\"SchemaVersion\":1", migrated);
+				Assert.Contains("\"Speak\":", migrated);
+				Assert.DoesNotContain("\"Hotkeys\":{\"0\":", migrated);
+				Assert.Equal(Keys.NumPad9, settings.Hotkeys[EnumFeature.Speak].Key);
+				Assert.Empty(errors);
+
+				// And the migrated file loads back cleanly without another migration.
+				SettingsLoadResult<SpeechSettings> reloaded = JsonUtility.LoadSettings(migrated, SpeechSettings.CreateDefault());
+				Assert.False(reloaded.RequiresMigration);
+			}
+			finally
+			{
+				TextToSpeech.Properties.Settings.Default.SpeechSettings = original;
+				TextToSpeech.Properties.Settings.Default.Save();
+			}
 		}
 	}
 }

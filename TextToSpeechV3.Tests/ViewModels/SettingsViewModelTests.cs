@@ -148,6 +148,7 @@ namespace TextToSpeech.Tests.ViewModels
 				finally
 				{
 					TextToSpeech.Properties.Settings.Default.SpeechSettings = original;
+					TextToSpeech.Properties.Settings.Default.Save();
 				}
 			});
 		}
@@ -176,6 +177,7 @@ namespace TextToSpeech.Tests.ViewModels
 				finally
 				{
 					TextToSpeech.Properties.Settings.Default.SpeechSettings = original;
+					TextToSpeech.Properties.Settings.Default.Save();
 				}
 			});
 		}
@@ -204,9 +206,9 @@ namespace TextToSpeech.Tests.ViewModels
 				}
 				finally
 				{
-					// The save writes the test host's own user.config; the
-					// in-memory value is restored so other tests are unaffected.
+					// Restores both the in-memory value and the stored file.
 					TextToSpeech.Properties.Settings.Default.SpeechSettings = original;
+					TextToSpeech.Properties.Settings.Default.Save();
 				}
 			});
 		}
@@ -235,6 +237,35 @@ namespace TextToSpeech.Tests.ViewModels
 				finally
 				{
 					TextToSpeech.Properties.Settings.Default.SpeechSettings = original;
+					TextToSpeech.Properties.Settings.Default.Save();
+				}
+			});
+		}
+
+		[Fact]
+		public void OkButtonCommand_SavesVersionedPayloadWithEnumNames()
+		{
+			StaThreadHelper.Run(() =>
+			{
+				CreateViewModel(out SettingsView view);
+				SettingsViewModel viewModel = view.DataContext as SettingsViewModel;
+				string original = TextToSpeech.Properties.Settings.Default.SpeechSettings;
+				try
+				{
+					viewModel.OkButtonCommandMethod(null);
+
+					string saved = TextToSpeech.Properties.Settings.Default.SpeechSettings;
+					Assert.Contains("\"SchemaVersion\":1", saved);
+					Assert.Contains("\"Speak\":", saved);
+					Assert.Contains("\"Legacy\"", saved);
+					Assert.DoesNotContain("\"Engine\":0", saved);
+					SettingsLoadResult<SpeechSettings> loaded = JsonUtility.LoadSettings(saved, SpeechSettings.CreateDefault());
+					Assert.Equal(SettingsLoadStatus.Loaded, loaded.Status);
+				}
+				finally
+				{
+					TextToSpeech.Properties.Settings.Default.SpeechSettings = original;
+					TextToSpeech.Properties.Settings.Default.Save();
 				}
 			});
 		}

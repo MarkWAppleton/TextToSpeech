@@ -6,10 +6,8 @@ using Xunit;
 namespace TextToSpeech.Tests.SpeechManager
 {
 	/// <summary>
-	/// Crash fix: SetVolume produced 500 for Volume = 1.5 (valid range 0-100)
-	/// and SetRate 15 for Rate = 1.5 (valid range -10..10), both throwing
-	/// COMException at startup or on saving settings; SetVoice threw when no
-	/// voice matched. All are now clamped/guarded and swallow failures.
+	/// Out-of-range volume, rate and voice values are clamped or guarded
+	/// rather than thrown.
 	/// </summary>
 	public class SapiTests
 	{
